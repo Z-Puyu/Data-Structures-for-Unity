@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace DataStructuresForUnity.Runtime.Tree {
     public class RedBlackTreeNode<T> where T : IComparable<T> {
@@ -31,10 +32,10 @@ namespace DataStructuresForUnity.Runtime.Tree {
 
         internal RedBlackTreeNode<T> GreatestChild() {
             RedBlackTreeNode<T> max = this;
-            while (max.Right is not null) {
+            while (max.Right is not null && max.Right != RedBlackTreeNode<T>.Void) {
                 max = max.Right;
             }
-
+            
             return max;
         }
 

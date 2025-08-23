@@ -13,16 +13,12 @@ namespace DataStructuresForUnity.Tests {
             HashSet<int> inserted = new HashSet<int>();
             foreach (int i in cases) {
                 if (!inserted.Add(i)) {
-                    Debug.Log($"Should contain {i}");
                     Assert.True(set.Contains(i));
                     Assert.False(set.Add(i));
-                    Debug.Log($"Does contain {i}");
                 } else {
-                    Debug.Log($"Adding {i}");
                     Assert.False(set.Contains(i));
                     Assert.True(set.Add(i));
                     Assert.True(set.Contains(i));
-                    Debug.Log($"Added {i}");
                 }
             }
 
@@ -56,7 +52,7 @@ namespace DataStructuresForUnity.Tests {
             }
 
             int count = set.Count;
-            Assert.AreEqual(set.Last(), cases.Max());
+            Assert.AreEqual(set.Last(), cases.Max(), $"Expect: {cases.Max()} but got {set.Last()}");
             Assert.AreEqual(set.First(), cases.Min());
             Assert.AreEqual(set.Last(), set.PollLast());
             int max = cases.Max();
@@ -78,9 +74,9 @@ namespace DataStructuresForUnity.Tests {
             for (int i = 0; i < 100; i += 1) {
                 int index = Random.Range(0, cases.Count);
                 if (set.HasStrictPredecessorOf(cases[index], out int p1)) {
-                    Assert.AreEqual(cases[index - 1], p1);
+                    Assert.AreEqual(cases[index - 1], p1, $"Expect: {cases[index - 1]} but got {p1}");
                 } else if (set.HasStrictSuccessorOf(cases[index], out int s1)) {
-                    Assert.AreEqual(cases[index + 1], s1);
+                    Assert.AreEqual(cases[index + 1], s1, $"Expect: {cases[index + 1]} but got {s1}");
                 } else if (set.HasWeakPredecessorOf(cases[index], out int p2)) {
                     Assert.AreEqual(cases[index], p2);
                 } else if (set.HasWeakSuccessorOf(cases[index], out int s2)) {

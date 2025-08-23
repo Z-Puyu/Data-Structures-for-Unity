@@ -33,7 +33,7 @@ namespace DataStructuresForUnity.Runtime.Tree {
 
         internal RedBlackTreeEntry<K, V> GreatestChild() {
             RedBlackTreeEntry<K, V> max = this;
-            while (max.Right is not null) {
+            while (max.Right is not null && max.Right != RedBlackTreeEntry<K, V>.Void) {
                 max = max.Right;
             }
 

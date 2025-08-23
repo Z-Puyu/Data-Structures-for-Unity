@@ -24,20 +24,26 @@ namespace DataStructuresForUnity.Runtime.Tree {
                 return;
             }
 
-            if (oldRoot.Parent is null || oldRoot.Parent == RedBlackTreeEntry<K, T>.Void) {
+            RedBlackTreeEntry<K, T> parent = oldRoot.Parent;
+            if (parent is null || parent == RedBlackTreeEntry<K, T>.Void) {
                 this.Root = newRoot;
-            } else if (oldRoot == oldRoot.Parent.Left) {
-                oldRoot.Parent.Left = newRoot;
+            } else if (oldRoot == parent.Left) {
+                parent.Left = newRoot;
             } else {
-                oldRoot.Parent.Right = newRoot;
+                parent.Right = newRoot;
             }
 
-            newRoot.Parent = oldRoot.Parent;
+            newRoot.Parent = parent;
         }
 
-        private void RemoveNode(RedBlackTreeEntry<K, T> entry) {
+        private bool RemoveNode(RedBlackTreeEntry<K, T> entry) {
+            if (entry is null || entry == RedBlackTreeEntry<K, T>.Void) {
+                return false;
+            }
+            
             RedBlackTreeEntry<K, T> successorChild;
-            bool isInitiallyRed = entry.IsRed;
+            RedBlackTreeEntry<K, T> successor = entry;
+            bool isSuccessorRed = entry.IsRed;
 
             if (entry.Left is null || entry.Left == RedBlackTreeEntry<K, T>.Void) {
                 successorChild = entry.Right;
@@ -46,16 +52,16 @@ namespace DataStructuresForUnity.Runtime.Tree {
                 successorChild = entry.Left;
                 this.Transplant(entry, entry.Left);
             } else {
-                RedBlackTreeEntry<K, T> successor = entry.Right.LeastChild();
-                isInitiallyRed = successor.IsRed;
+                successor = entry.Right.LeastChild();
+                isSuccessorRed = successor.IsRed;
                 successorChild = successor.Right;
 
-                if (successor.Parent == entry) {
-                    successorChild.Parent = successor;
-                } else {
+                if (successor != entry.Right) {
                     this.Transplant(successor, successor.Right);
                     successor.Right = entry.Right;
                     successor.Right.Parent = successor;
+                } else {
+                    successorChild.Parent = successor;
                 }
 
                 this.Transplant(entry, successor);
@@ -64,65 +70,82 @@ namespace DataStructuresForUnity.Runtime.Tree {
                 successor.IsRed = entry.IsRed;
             }
 
-            if (!isInitiallyRed) {
+            if (!isSuccessorRed) {
                 this.RebalanceAfterRemoval(successorChild);
             }
+            
+            return true;
         }
 
         private void RebalanceAfterRemoval(RedBlackTreeEntry<K, T> entry) {
             while (entry != this.Root && entry.IsBlack) {
-                if (entry == entry.Parent.Left) {
-                    RedBlackTreeEntry<K, T> sibling = entry.Parent.Right;
-
+                RedBlackTreeEntry<K, T> parent = entry.Parent;
+                if (entry == parent.Left) {
+                    RedBlackTreeEntry<K, T> sibling = parent.Right;
+                    if (sibling is null || sibling == RedBlackTreeEntry<K, T>.Void) {
+                        break;
+                    }
+                    
                     if (sibling.IsRed) {
                         sibling.IsRed = false;
-                        entry.Parent.IsRed = true;
-                        this.RotateLeft(entry.Parent);
-                        sibling = entry.Parent.Right;
+                        parent.IsRed = true;
+                        this.RotateLeft(parent);
+                        sibling = parent.Right;
                     }
 
-                    if (sibling.Left.IsBlack && sibling.Right.IsBlack) {
+                    if ((sibling.Left is null || sibling.Left.IsBlack) &&
+                        (sibling.Right is null || sibling.Right.IsBlack)) {
                         sibling.IsRed = true;
-                        entry = entry.Parent;
+                        entry = parent;
                     } else {
-                        if (sibling.Right.IsBlack) {
-                            sibling.Left.IsRed = false;
+                        if (sibling.Right is null || sibling.Right.IsBlack) {
+                            if (sibling.Left is not null) {
+                                sibling.Left.IsRed = false;
+                            }
+                            
                             sibling.IsRed = true;
                             this.RotateRight(sibling);
-                            sibling = entry.Parent.Right;
+                            sibling = parent.Right;
                         }
 
-                        sibling.IsRed = entry.Parent.IsRed;
-                        entry.Parent.IsRed = false;
+                        sibling.IsRed = parent.IsRed;
+                        parent.IsRed = false;
                         sibling.Right.IsRed = false;
-                        this.RotateLeft(entry.Parent);
+                        this.RotateLeft(parent);
                         entry = this.Root;
                     }
                 } else {
-                    RedBlackTreeEntry<K, T> sibling = entry.Parent.Left;
-
+                    RedBlackTreeEntry<K, T> sibling = parent.Left;
+                    if (sibling is null || sibling == RedBlackTreeEntry<K, T>.Void) {
+                        break;
+                    }
+                    
                     if (sibling.IsRed) {
                         sibling.IsRed = false;
-                        entry.Parent.IsRed = true;
-                        this.RotateRight(entry.Parent);
-                        sibling = entry.Parent.Left;
+                        parent.IsRed = true;
+                        this.RotateRight(parent);
+                        sibling = parent.Left;
                     }
 
-                    if (sibling.Right.IsBlack && sibling.Left.IsBlack) {
+                    if ((sibling.Right is null || sibling.Right.IsBlack) &&
+                        (sibling.Left is null || sibling.Left.IsBlack)) {
                         sibling.IsRed = true;
-                        entry = entry.Parent;
+                        entry = parent;
                     } else {
-                        if (sibling.Left.IsBlack) {
-                            sibling.Right.IsRed = false;
+                        if (sibling.Left is null || sibling.Left.IsBlack) {
+                            if (sibling.Right is not null) {
+                                sibling.Right.IsRed = false;
+                            }
+                            
                             sibling.IsRed = true;
                             this.RotateLeft(sibling);
-                            sibling = entry.Parent.Left;
+                            sibling = parent.Left;
                         }
 
-                        sibling.IsRed = entry.Parent.IsRed;
-                        entry.Parent.IsRed = false;
+                        sibling.IsRed = parent.IsRed;
+                        parent.IsRed = false;
                         sibling.Left.IsRed = false;
-                        this.RotateRight(entry.Parent);
+                        this.RotateRight(parent);
                         entry = this.Root;
                     }
                 }
@@ -132,42 +155,50 @@ namespace DataStructuresForUnity.Runtime.Tree {
         }
 
         private void RebalanceAfterInsertion(RedBlackTreeEntry<K, T> entry) {
-            while (entry != this.Root && entry.Parent.IsRed) {
-                if (entry.Parent == entry.Parent.Parent.Left) {
-                    RedBlackTreeEntry<K, T> uncle = entry.Parent.Parent.Right;
+            RedBlackTreeEntry<K, T> parent = entry.Parent;
+            while (parent is not null && parent != RedBlackTreeEntry<K, T>.Void && parent.IsRed) {
+                RedBlackTreeEntry<K, T> grandParent = parent.Parent;
+                if (parent == grandParent.Left) {
+                    RedBlackTreeEntry<K, T> uncle = grandParent.Right;
                     if (uncle.IsRed) {
-                        entry.Parent.IsRed = false;
+                        parent.IsRed = false;
                         uncle.IsRed = false;
-                        entry.Parent.Parent.IsRed = true;
-                        entry = entry.Parent.Parent;
+                        grandParent.IsRed = true;
+                        entry = grandParent;
                     } else {
-                        if (entry == entry.Parent.Right) {
-                            entry = entry.Parent;
+                        if (entry == parent.Right) {
+                            entry = parent;
                             this.RotateLeft(entry);
+                            parent = entry.Parent;
+                            grandParent = parent.Parent;
                         }
 
-                        entry.Parent.IsRed = false;
-                        entry.Parent.Parent.IsRed = true;
-                        this.RotateRight(entry.Parent.Parent);
+                        parent.IsRed = false;
+                        grandParent.IsRed = true;
+                        this.RotateRight(grandParent);
                     }
                 } else {
-                    RedBlackTreeEntry<K, T> uncle = entry.Parent.Parent.Left;
+                    RedBlackTreeEntry<K, T> uncle = grandParent.Left;
                     if (uncle.IsRed) {
-                        entry.Parent.IsRed = false;
+                        parent.IsRed = false;
                         uncle.IsRed = false;
-                        entry.Parent.Parent.IsRed = true;
-                        entry = entry.Parent.Parent;
+                        grandParent.IsRed = true;
+                        entry = grandParent;
                     } else {
-                        if (entry == entry.Parent.Left) {
-                            entry = entry.Parent;
+                        if (entry == parent.Left) {
+                            entry = parent;
                             this.RotateRight(entry);
+                            parent = entry.Parent;
+                            grandParent = parent.Parent;       
                         }
 
-                        entry.Parent.IsRed = false;
-                        entry.Parent.Parent.IsRed = true;
-                        this.RotateLeft(entry.Parent.Parent);
+                        parent.IsRed = false;
+                        grandParent.IsRed = true;
+                        this.RotateLeft(grandParent);
                     }
                 }
+                
+                parent = entry.Parent;
             }
 
             this.Root.IsRed = false;
@@ -291,37 +322,45 @@ namespace DataStructuresForUnity.Runtime.Tree {
                 throw new ArgumentNullException(nameof(key));
             }
 
+            successor = default;
             RedBlackTreeEntry<K, T> entry = this.Root;
-            while (entry is not null && entry != RedBlackTreeEntry<K, T>.Void && key.CompareTo(entry.Key) >= 0) {
-                entry = entry.Right;
+            bool found = false;
+            while (entry is not null && entry != RedBlackTreeEntry<K, T>.Void) {
+                if (key.CompareTo(entry.Key) < 0) {
+                    // node.Value < key -> possible successor, but keep searching left for a larger one
+                    successor = entry;
+                    found = true;
+                    entry = entry.Left;
+                } else {
+                    // node.Value >= key -> a successor, if any, is in the right subtree
+                    entry = entry.Right;
+                }
             }
-
-            if (entry is null || entry == RedBlackTreeEntry<K, T>.Void) {
-                successor = default;
-                return false;
-            }
-
-            successor = entry.LeastChild();
-            return true;
+            
+            return found;
         }
 
         public bool HasStrictPredecessorOf(K key, out KeyValuePair<K, T> predecessor) {
             if (key == null) {
                 throw new ArgumentNullException(nameof(key));
             }
-
+            
+            predecessor = default;
             RedBlackTreeEntry<K, T> entry = this.Root;
-            while (entry is not null && entry != RedBlackTreeEntry<K, T>.Void && key.CompareTo(entry.Key) <= 0) {
-                entry = entry.Left;
+            bool found = false;
+            while (entry is not null && entry != RedBlackTreeEntry<K, T>.Void) {
+                if (key.CompareTo(entry.Key) > 0) {
+                    // node.Value > key -> possible predecessor, but keep searching right for a smaller one
+                    predecessor = entry;
+                    found = true;
+                    entry = entry.Right;
+                } else {
+                    // node.Value <= key -> a predecessor, if any, is in the left subtree
+                    entry = entry.Left;
+                }
             }
 
-            if (entry is null || entry == RedBlackTreeEntry<K, T>.Void) {
-                predecessor = default;
-                return false;
-            }
-
-            predecessor = entry.GreatestChild();
-            return true;
+            return found;
         }
 
         /// <summary>
@@ -527,7 +566,10 @@ namespace DataStructuresForUnity.Runtime.Tree {
             }
 
             this.PrepareForRemoval(node);
-            this.RemoveNode(node);
+            if (!this.RemoveNode(node)) {
+                return false;
+            }
+            
             this.Count -= 1;
             this.Keys.Remove(key);
             return true;
