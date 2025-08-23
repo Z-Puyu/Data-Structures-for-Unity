@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-namespace DataStructuresForUnity.SpacePartitioning {
+namespace DataStructuresForUnity.Runtime.SpacePartitioning {
     internal sealed class Quadrant<T> : IDictionary<Vector2, T> {
         private Vector2 Centre { get; }
         private float Extent { get; }

@@ -1,9 +1,8 @@
-﻿using System;
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace DataStructuresForUnity.Trie {
+namespace DataStructuresForUnity.Runtime.Trie {
     /// <summary>
     /// Represents a generic dictionary-like data structure implemented as a Trie.
     /// Allows efficient storage and retrieval of key-value pairs where keys are sequences of elements.

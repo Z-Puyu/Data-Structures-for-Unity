@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace DataStructuresForUnity.SpacePartitioning {
+namespace DataStructuresForUnity.Runtime.SpacePartitioning {
     /// <summary>
     /// Represents a data structure for spatial partitioning using a quadtree system.
     /// </summary>

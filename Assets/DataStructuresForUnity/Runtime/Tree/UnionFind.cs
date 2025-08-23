@@ -3,7 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace DataStructuresForUnity.Tree {
+namespace DataStructuresForUnity.Runtime.Tree {
     /// <summary>
     /// Union-Find Disjoint Set data structure with path compression and union-by-rank optimisations.
     /// Supports generic types and provides additional utility operations for game development.

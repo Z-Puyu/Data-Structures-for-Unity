@@ -3,7 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace DataStructuresForUnity.Trie {
+namespace DataStructuresForUnity.Runtime.Trie {
     /// <summary>
     /// A set abstract data type implemented using a trie.
     /// </summary>
