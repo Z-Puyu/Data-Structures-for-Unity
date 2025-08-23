@@ -4,7 +4,7 @@
 PlayerSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 28
-  productGUID: d6e6854bebe8a3f47b1c3ce8d550d4d8
+  productGUID: ba4e7cafc60d95f48aa0ffe7fa8eabb0
   AndroidProfiler: 0
   AndroidFilterTouchesWhenObscured: 0
   AndroidEnableSustainedPerformanceMode: 0
