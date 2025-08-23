@@ -3,7 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace DataStructuresForUnity {
+namespace DataStructuresForUnity.Tree {
     /// <summary>
     /// Union-Find Disjoint Set data structure with path compression and union-by-rank optimisations.
     /// Supports generic types and provides additional utility operations for game development.
@@ -134,6 +134,7 @@ namespace DataStructuresForUnity {
                 this.Parents[secondRoot] = firstRoot;
                 this.SetSizes[firstRoot] += this.SetSizes[secondRoot];
             } else {
+                this.Children[secondRoot].Add(firstRoot);
                 this.Parents[firstRoot] = secondRoot;
                 this.SetSizes[secondRoot] += this.SetSizes[firstRoot];
                 if (firstRank == secondRank) {
@@ -169,21 +170,16 @@ namespace DataStructuresForUnity {
         /// </summary>
         /// <param name="element">Element whose set to retrieve</param>
         /// <returns>List of all elements in the set, or empty list if the element is not found</returns>
-        public IEnumerable<T> DenumerateElementsInSet(T element) {
+        public ISet<T> DenumerateElementsInSet(T element) {
             if (!this.Parents.ContainsKey(element)) {
-                return Enumerable.Empty<T>();
+                return Enumerable.Empty<T>().ToHashSet();
             }
             
             HashSet<T> result = new HashSet<T>(this.SizeOf(element));
             Stack<T> stack = new Stack<T>();
-            stack.Push(element);
+            stack.Push(this.FindSet(element));
             while (stack.TryPop(out T curr)) {
                 result.Add(curr);
-                T parent = this.Parents[curr];
-                if (!parent.Equals(curr) && !result.Contains(parent)) {
-                    stack.Push(parent);
-                }
-
                 if (!this.Children.TryGetValue(curr, out HashSet<T> children)) {
                     continue;
                 }

@@ -244,6 +244,14 @@ namespace DataStructuresForUnity.Trie {
             return true;
         }
 
+        void ICollection<K>.Add(K item) {
+            if (item == null) {
+                return;
+            }
+            
+            this.Add(item);
+        }
+
         /// <summary>
         /// Removes all keys and elements from the TrieSet, resetting it to an empty state.
         /// </summary>
