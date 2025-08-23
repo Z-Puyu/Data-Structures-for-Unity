@@ -48,20 +48,42 @@ namespace DataStructuresForUnity.SpacePartitioning {
             this.Points = new Dictionary<Vector2, T>();
         }
 
+        /// <summary>
+        /// Determines whether the specified point is within the bounds of the quadrant.
+        /// </summary>
+        /// <param name="point">The point to check.</param>
+        /// <returns>True if the point is within the bounds, otherwise false.</returns>
+        /// <remarks>Note that this does not check if the point has been added to the quadrant.</remarks>
         private bool Surrounds(Vector2 point) {
             return point.x >= this.Centre.x - this.Extent && point.x <= this.Centre.x + this.Extent &&
                    point.y >= this.Centre.y - this.Extent && point.y <= this.Centre.y + this.Extent;
         }
 
+        /// <summary>
+        /// Determines whether the specified rectangle intersects with the bounds of the quadrant.
+        /// </summary>
+        /// <param name="rect">The rectangle to check for intersection.</param>
+        /// <returns>True if the rectangle intersects with the bounds, otherwise false.</returns>
         private bool Intersects(Rect rect) {
             return this.Bounds.Overlaps(rect);
         }
 
+        /// <summary>
+        /// Inserts a point with associated data into the quadrant.
+        /// If the point already exists, the insertion will replace the associated data.
+        /// If the quadrant's points exceed its capacity, it will subdivide itself
+        /// and re-distribute the points to child quadrants.
+        /// </summary>
+        /// <param name="point">The position of the point to insert.</param>
+        /// <param name="data">The data to associate with the specified point.</param>
+        /// <returns>True if the point was successfully inserted, otherwise false.</returns>
+        /// <remarks>Even when a key is not present, it is considered as an existing key
+        /// if there is a point in the quadrant that is extremely close to the key.</remarks>
         internal bool Insert(Vector2 point, T data) {
-            if (this.ContainsKey(point)) {
+            if (!this.Surrounds(point)) {
                 return false;
             }
-
+            
             if (!this.IsLeaf) {
                 for (int i = 0; i < 4; i += 1) {
                     if (this.Children[i].Insert(point, data)) {
@@ -72,13 +94,18 @@ namespace DataStructuresForUnity.SpacePartitioning {
                 return false;
             }
 
+            if (this.FindNearest(point, out (Vector2 point, T _) nearest, 0.0001f)) {
+                this.Points[nearest.point] = data;
+                return true;
+            }
+            
             this.Points.Add(point, data);
-            if (this.Points.Count <= this.MaxBucketSize || !(this.Extent * 2 > this.MinRectSize)) {
+            if (this.Points.Count <= this.MaxBucketSize || this.Extent * 2 <= this.MinRectSize) {
                 return true;
             }
 
             this.Subdivide();
-            IEnumerable<KeyValuePair<Vector2, T>> points = this.Points.AsEnumerable();
+            IEnumerable<KeyValuePair<Vector2, T>> points = this.Points.ToArray();
             foreach ((Vector2 p, T t) in points) {
                 bool inserted = false;
                 for (int i = 0; i < 4; i += 1) {
@@ -91,18 +118,29 @@ namespace DataStructuresForUnity.SpacePartitioning {
                 }
 
                 if (inserted) {
+                    this.Points.Remove(p);
                     continue;
                 }
 
-                // This shouldn't happen if subdivision is correct
+                // This shouldn't happen if the subdivision is correct
                 Debug.LogError("Failed to redistribute point after subdivision!");
-                this.Points.Add(p, t); // Keep it in parent as fallback
+                this.Points.Add(p, t); // Keep it in parent as a fallback
             }
 
+            this.Points.Clear();
             return true;
         }
 
-
+        /// <summary>
+        /// Splits the current quadrant into four child quadrants, dividing its spatial extent into equal sections.
+        /// </summary>
+        /// <remarks>
+        /// This method converts the quadrant into a non-leaf node by creating four child quadrants (NW, NE, SW, SE).
+        /// Each child quadrant has half the extent of the parent quadrant. This operation is typically triggered
+        /// when the number of points in the quadrant exceeds the maximum allowed bucket size, provided that the
+        /// quadrant's size does not fall below the minimum rectangular size. This method should only be called
+        /// for leaf quadrants, and attempting to subdivide a non-leaf quadrant will result in a debug error message.
+        /// </remarks>
         private void Subdivide() {
             if (!this.IsLeaf) {
                 Debug.LogError("Try to subdivide a non-leaf quadrant!");
@@ -126,6 +164,12 @@ namespace DataStructuresForUnity.SpacePartitioning {
                     new Quadrant<T>(seCentre, halfExtent, this.MaxBucketSize, this.MinRectSize);
         }
 
+        /// <summary>
+        /// Collects all points within the specified rectangular bounds.
+        /// </summary>
+        /// <param name="bounds">The rectangular bounds to search within.</param>
+        /// <returns>A dictionary containing the points and their associated data
+        /// that lie within the specified bounds.</returns>
         internal Dictionary<Vector2, T> CollectPointsIn(Rect bounds) {
             if (!this.Intersects(bounds)) {
                 return new Dictionary<Vector2, T>();
@@ -140,6 +184,14 @@ namespace DataStructuresForUnity.SpacePartitioning {
                        .ToDictionary(entry => entry.Key, entry => entry.Value);
         }
 
+        /// <summary>
+        /// Finds the nearest point and associated data within the specified maximum distance from a given position.
+        /// </summary>
+        /// <param name="position">The position to search around.</param>
+        /// <param name="nearest">An out parameter that will contain the nearest point
+        /// and its associated data, if found.</param>
+        /// <param name="maxDistance">The maximum distance to search for the nearest point. Defaults to <c>float.MaxValue</c>.</param>
+        /// <returns>True if any point is found within the maximum distance, otherwise false.</returns>
         internal bool FindNearest(
             Vector2 position, out (Vector2, T) nearest, float maxDistance = float.MaxValue
         ) {
@@ -156,7 +208,7 @@ namespace DataStructuresForUnity.SpacePartitioning {
             float minDist = float.PositiveInfinity;
             KeyValuePair<Vector2, T> first = candidates.First();
             nearest = (first.Key, first.Value);
-            foreach ((Vector2 point, T data) in this.CollectPointsIn(range)) {
+            foreach ((Vector2 point, T data) in candidates) {
                 float dist = Vector2.Distance(point, position);
                 if (dist >= minDist) {
                     continue;
@@ -169,6 +221,11 @@ namespace DataStructuresForUnity.SpacePartitioning {
             return true;
         }
 
+        /// <summary>
+        /// Removes the specified point from the quadrant.
+        /// </summary>
+        /// <param name="point">The point to remove.</param>
+        /// <returns>True if the point was successfully removed, otherwise false.</returns>
         public bool Remove(Vector2 point) {
             if (this.IsLeaf) {
                 if (this.Points.Remove(point)) {
@@ -187,6 +244,14 @@ namespace DataStructuresForUnity.SpacePartitioning {
             return true;
         }
 
+        /// <summary>
+        /// Attempts to merge the child quadrants into the current quadrant if they meet the conditions for merging.
+        /// </summary>
+        /// <remarks>
+        /// Merging occurs if all child quadrants are leaf nodes and the total number of points within
+        /// the child quadrants does not exceed the maximum bucket size. Upon merging, the points from
+        /// the child quadrants are consolidated into the current quadrant, and the children are nullified.
+        /// </remarks>
         private void TryMerge() {
             if (this.IsLeaf) {
                 return;
@@ -209,15 +274,29 @@ namespace DataStructuresForUnity.SpacePartitioning {
             for (int i = 0; i < this.Children.Length; i += 1) {
                 foreach ((Vector2 point, T data) in this.Children[i].Points) {
                     this.Points.Add(point, data);
-                    this.Children[i] = null;
                 }
+                
+                this.Children[i] = null;
             }
         }
 
+        /// <summary>
+        /// Adds the specified key-value pair to the data structure.
+        /// </summary>
+        /// <param name="item">The key-value pair to add.</param>
+        /// <remarks>If the key already exists, the value is updated.</remarks>
         public void Add(KeyValuePair<Vector2, T> item) {
             this.Add(item.Key, item.Value);
         }
 
+        /// <summary>
+        /// Removes all elements from the quadrant and all its child quadrants.
+        /// </summary>
+        /// <remarks>
+        /// This method clears the current quadrant, removing all stored points.
+        /// If the quadrant has children, it also clears all of its child quadrants
+        /// and deallocates their references, effectively resetting the entire subtree.
+        /// </remarks>
         public void Clear() {
             this.Points.Clear();
             if (this.IsLeaf) {
@@ -230,10 +309,17 @@ namespace DataStructuresForUnity.SpacePartitioning {
             }
         }
 
+        /// <summary>
+        /// Determines whether the specified key-value pair exists in the quadrant.
+        /// </summary>
+        /// <param name="item">The key-value pair to locate.</param>
+        /// <returns>True if the key-value pair exists within the quadrant, otherwise false.</returns>
+        /// <remarks>Even when a key is not present, it is considered as an existing key
+        /// if there is a point in the quadrant that is extremely close to the key.</remarks>
         public bool Contains(KeyValuePair<Vector2, T> item) {
             return this.TryGetValue(item.Key, out T data) && data.Equals(item.Value);
         }
-
+        
         public void CopyTo(KeyValuePair<Vector2, T>[] array, int arrayIndex) {
             if (this.IsLeaf) {
                 this.Points.ToArray().CopyTo(array, arrayIndex);
@@ -242,25 +328,58 @@ namespace DataStructuresForUnity.SpacePartitioning {
             this.Children.SelectMany(child => child).ToArray().CopyTo(array, arrayIndex);
         }
 
+        /// <summary>
+        /// Removes the specified key-value pair from the quad tree.
+        /// </summary>
+        /// <param name="item">The key-value pair to remove.</param>
+        /// <returns>True if the key-value pair was successfully removed, otherwise false.</returns>
+        /// <remarks>Even when a key is not present, it is considered as an existing key
+        /// if there is a point in the quadrant that is extremely close to the key.</remarks>
         public bool Remove(KeyValuePair<Vector2, T> item) {
             return this.TryGetValue(item.Key, out T data) &&
                    data.Equals(item.Value) && this.Remove(item.Key);
         }
 
         public IEnumerator<KeyValuePair<Vector2, T>> GetEnumerator() {
-            return this.IsLeaf
-                    ? this.Points.GetEnumerator()
-                    : this.Children.SelectMany(child => child.Points).GetEnumerator();
+            return this.IsLeaf ? this.Points.GetEnumerator() : enumerateChildren().GetEnumerator();
+
+            IEnumerable<KeyValuePair<Vector2, T>> enumerateChildren() {
+                foreach (KeyValuePair<Vector2, T> point in this.Points) {
+                    yield return point;
+                }
+                
+                foreach (Quadrant<T> child in this.Children) {
+                    if (child == null) {
+                        continue;
+                    }
+
+                    foreach (KeyValuePair<Vector2, T> point in child) {
+                        yield return point;
+                    }
+                }
+            }
         }
 
         IEnumerator IEnumerable.GetEnumerator() {
             return this.GetEnumerator();
         }
 
+        /// <summary>
+        /// Adds a key-value pair to the quadrant. If the key already exists, its value is updated.
+        /// </summary>
+        /// <param name="key">The key representing the position to add.</param>
+        /// <param name="value">The value to associate with the specified key.</param>
         public void Add(Vector2 key, T value) {
             this.Insert(key, value);
         }
 
+        /// <summary>
+        /// Determines whether the specified key exists in the quadrant or its sub-quadrants.
+        /// </summary>
+        /// <param name="key">The key to locate in the quadrant.</param>
+        /// <returns>True if the key exists; otherwise, false.</returns>
+        /// <remarks>Even when a key is not present, it is considered as an existing key
+        /// if there is a point in the quadrant that is extremely close to the key.</remarks>
         public bool ContainsKey(Vector2 key) {
             if (!this.Surrounds(key)) {
                 return false;
@@ -282,6 +401,15 @@ namespace DataStructuresForUnity.SpacePartitioning {
             return false;
         }
 
+        /// <summary>
+        /// Attempts to retrieve the value associated with the specified key.
+        /// </summary>
+        /// <param name="key">The key whose associated value is to be retrieved.</param>
+        /// <param name="value">When this method returns, contains the value associated with the specified key,
+        /// if the key is found; otherwise, the default value of <typeparamref name="T"/>.</param>
+        /// <returns>True if the key is found and the value is retrieved successfully; otherwise, false.</returns>
+        /// <remarks>Even when a key is not present, it is considered as an existing key
+        /// if there is a point in the quadrant that is extremely close to the key.</remarks>
         public bool TryGetValue(Vector2 key, out T value) {
             if (!this.Surrounds(key)) {
                 value = default;
