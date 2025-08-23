@@ -920,10 +920,10 @@ PlayerSettings:
   captureStartupLogs: {}
   activeInputHandler: 1
   windowsGamepadBackendHint: 0
-  cloudProjectId: 4509f93e-166d-4909-8402-005e1d665067
+  cloudProjectId: 0b78be7e-9ce0-44ad-9ee0-a36272cdd3ec
   framebufferDepthMemorylessMode: 0
   qualitySettingsNames: []
-  projectName: Data Structures for Unity 2025-08-22_21-18-07
+  projectName: Data Structures for Unity
   organizationId: z-puyu-as-publisher
   cloudEnabled: 0
   legacyClampBlendShapeWeights: 0
