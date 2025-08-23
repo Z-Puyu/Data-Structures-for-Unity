@@ -9,7 +9,7 @@ namespace DataStructuresForUnity.Trie {
     /// </summary>
     /// <typeparam name="K">The key type.</typeparam>
     /// <typeparam name="T">The token type, i.e. the type of the element stored at each trie node.</typeparam>
-    public sealed class TrieSet<K, T> : ICollection<K> where K : IEnumerable<T> {
+    public sealed class TrieSet<K, T> : ISet<K> where K : IEnumerable<T> {
         private sealed class Node {
             public Dictionary<T, Node> Children { get; } = new Dictionary<T, Node>();
             public bool IsEndOfKey { get; private set; }
@@ -33,27 +33,15 @@ namespace DataStructuresForUnity.Trie {
                 this.Value = default;
                 this.IsEndOfKey = false;
             }
-
-            public IEnumerable<K> Collapse() {
-                if (this.IsEndOfKey) {
-                    yield return this.Value;
-                }
-
-                foreach (K key in this.Children.Values.SelectMany(child => child.Collapse())) {
-                    yield return key;
-                }
-            }
         }
 
-        private Node Root { get; }
+        private Node Root { get; } = new Node();
         private T Separator { get; }
         private bool HasSeparator { get; }
         public int Count { get; private set; }
         public bool IsReadOnly => false;
 
         public TrieSet() {
-            this.Root = new Node();
-            this.Root.IsEndOfToken = true;
             this.HasSeparator = false;
         }
 
@@ -65,8 +53,6 @@ namespace DataStructuresForUnity.Trie {
         /// must implement <see cref="IEnumerable{T}"/>.</typeparam>
         /// <typeparam name="T">The type of elements used to form the keys.</typeparam>
         public TrieSet(T separator) {
-            this.Root = new Node();
-            this.Root.IsEndOfToken = true;
             this.Separator = separator;
             this.HasSeparator = true;
         }
@@ -91,6 +77,12 @@ namespace DataStructuresForUnity.Trie {
             return this.GetEnumerator();
         }
 
+        /// <summary>
+        /// Adds a key to the TrieSet. If the key already exists in the set, it is not added again.
+        /// </summary>
+        /// <param name="key">The key to be added to the set.
+        /// Each key is represented as a sequence of tokens of type <typeparamref name="T"/>.</param>
+        /// <exception cref="ArgumentNullException">Thrown when the <paramref name="key"/> is null.</exception>
         public void Add(K key) {
             if (key == null) {
                 throw new ArgumentNullException(nameof(key));
@@ -121,6 +113,140 @@ namespace DataStructuresForUnity.Trie {
             this.Count += 1;
         }
 
+        /// <summary>
+        /// Removes all elements in the current set that are also in the specified collection.
+        /// </summary>
+        /// <param name="other">The collection of elements to remove from the set.
+        /// Each element from <paramref name="other"/> will be removed if it exists in the current set.</param>
+        public void ExceptWith(IEnumerable<K> other) {
+            foreach (K key in other) {
+                this.Remove(key);
+            }
+        }
+
+        /// <summary>
+        /// Modifies the current TrieSet to contain only elements that are also in the specified collection.
+        /// </summary>
+        /// <param name="other">The collection to compare to the current TrieSet.</param>
+        public void IntersectWith(IEnumerable<K> other) {
+            HashSet<K> set = other.ToHashSet();
+            foreach (K key in this.ToArray()) {
+                if (!set.Contains(key)) {
+                    this.Remove(key);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Determines whether the current set is a proper subset of a specified collection.
+        /// </summary>
+        /// <param name="other">The collection to compare to the current set.</param>
+        /// <returns>
+        /// true if the current set is a proper subset of the specified collection;
+        /// otherwise, false.
+        /// </returns>
+        public bool IsProperSubsetOf(IEnumerable<K> other) {
+            return other.ToHashSet().IsProperSupersetOf(this);
+        }
+
+        /// <summary>
+        /// Determines whether the current TrieSet is a proper superset of the specified collection.
+        /// </summary>
+        /// <param name="other">The collection to compare to the current TrieSet.</param>
+        /// <returns>True if the current TrieSet is a proper superset of the specified collection; otherwise, false.</returns>
+        public bool IsProperSupersetOf(IEnumerable<K> other) {
+            return other.ToHashSet().IsProperSubsetOf(this);
+        }
+
+        /// <summary>
+        /// Determines whether the current set is a subset of the specified collection.
+        /// </summary>
+        /// <param name="other">The collection to compare to the current set.</param>
+        /// <returns>
+        /// True if the current set is a subset of the specified collection; otherwise, false.
+        /// </returns>
+        public bool IsSubsetOf(IEnumerable<K> other) {
+            return other.ToHashSet().IsSupersetOf(this);
+        }
+
+        /// <summary>
+        /// Determines whether the current <see cref="TrieSet{K, T}"/> object is a superset of the specified collection.
+        /// </summary>
+        /// <param name="other">The collection of keys to compare with the current set.</param>
+        /// <returns>
+        /// true if the current set is a superset of the specified collection; otherwise, false.
+        /// </returns>
+        public bool IsSupersetOf(IEnumerable<K> other) {
+            return other.ToHashSet().IsSubsetOf(this);
+        }
+
+        /// <summary>
+        /// Determines whether the current set overlaps with the specified collection.
+        /// </summary>
+        /// <param name="other">An <see cref="IEnumerable{T}"/> containing the elements to compare with the current set.</param>
+        /// <returns>True if the current set and the specified collection share at least one common element; otherwise, false.</returns>
+        public bool Overlaps(IEnumerable<K> other) {
+            return other.ToHashSet().Overlaps(this);
+        }
+
+        /// <summary>
+        /// Determines whether the current set and a specified collection contain the same elements.
+        /// </summary>
+        /// <param name="other">The collection to compare to the current set.</param>
+        /// <returns>True if the current set is equal to the specified collection; otherwise, false.</returns>
+        public bool SetEquals(IEnumerable<K> other) {
+            return other.ToHashSet().SetEquals(this);
+        }
+
+        /// <summary>
+        /// Modifies the current TrieSet to contain only elements that are in either the current TrieSet
+        /// or the specified collection, but not both. This operation effectively represents
+        /// the symmetric difference of two sets.
+        /// </summary>
+        /// <param name="other">The collection to compare to the current trie set. Any elements present in both sets
+        /// will be removed from the current TrieSet, and elements in the collection
+        /// but not in the TrieSet will be added.</param>
+        public void SymmetricExceptWith(IEnumerable<K> other) {
+            HashSet<K> set = other.ToHashSet();
+            foreach (K key in set) {
+                if (!this.Contains(key)) {
+                    this.Add(key);
+                } else {
+                    this.Remove(key);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Modifies the current set to include all elements that are present in
+        /// either the current set or the specified collection.
+        /// </summary>
+        /// <param name="other">The collection of keys to union with the current set.</param>
+        public void UnionWith(IEnumerable<K> other) {
+            foreach (K key in other) {
+                this.Add(key);
+            }
+        }
+
+        /// <summary>
+        /// Adds the specified key to the trie set. If the key is successfully added,
+        /// the trie set's count will increase, and the key will be available for retrieval.
+        /// </summary>
+        /// <param name="item">The key to be added to the trie set. The key must be non-null and iterable.</param>
+        /// <returns>True if the key was successfully added; otherwise, false
+        /// (e.g., if the key already exists in the trie set).</returns>
+        bool ISet<K>.Add(K item) {
+            if (this.Contains(item)) {
+                return false;
+            }
+            
+            this.Add(item);
+            return true;
+        }
+
+        /// <summary>
+        /// Removes all keys and elements from the TrieSet, resetting it to an empty state.
+        /// </summary>
         public void Clear() {
             this.Root.Empty();
             this.Count = 0;
@@ -157,10 +283,19 @@ namespace DataStructuresForUnity.Trie {
         /// <summary>
         /// Determines whether the trie set contains any keys with the given prefix.
         /// Unlike <see cref="Contains"/>, this method checks if the specified prefix matches the beginning
-        /// of at least one key in the trie set.
+        /// of at least one key in the trie set. 
         /// </summary>
         /// <param name="prefix">The sequence of elements representing the prefix to search for in the trie set.</param>
         /// <returns>True if the prefix exists at the start of any key in the trie set; otherwise, false.</returns>
+        /// <remarks>
+        /// Only prefixes stored in the trie whose last element is marked to be the end of a token are considered valid.
+        /// </remarks>
+        /// <example>
+        /// If the trie uses <c>'.'</c> for the separator and <c>"Item.Weapon.Sword"</c> is added as a key,
+        /// then only prefixes <c>"Item.Weapon.Sword"</c>, <c>"Item.Weapon"</c> and <c>"Item"</c> are considered
+        /// present in the trie, whereas <c>"Item.Weap"</c> is not present in the trie.
+        /// If the trie does not define a separator, any prefix string of an existing key is considered present.
+        /// </example>
         public bool ContainsPrefix(IEnumerable<T> prefix) {
             if (prefix == null) {
                 return false;
@@ -182,33 +317,6 @@ namespace DataStructuresForUnity.Trie {
             return curr.IsEndOfToken;
         }
 
-        /// <summary>
-        /// Collects all keys in the trie that start with the given prefix.
-        /// A prefix is valid only if its ending element is marked with IsEndOfToken in the trie.
-        /// </summary>
-        /// <param name="prefix">The prefix to search for in the trie.</param>
-        /// <returns>A collection of all keys that start with the given prefix.</returns>
-        public IEnumerable<K> CollectByPrefix(IEnumerable<T> prefix) {
-            if (prefix is null) {
-                return Enumerable.Empty<K>();
-            }
-            
-            Node curr = this.Root;
-            foreach (T element in prefix) {
-                if (this.HasSeparator && EqualityComparer<T>.Default.Equals(element, this.Separator)) {
-                    continue;
-                }
-
-                if (!curr.Children.TryGetValue(element, out Node next)) {
-                    return Enumerable.Empty<K>();
-                }
-
-                curr = next;
-            }
-            
-            return !curr.IsEndOfToken ? Enumerable.Empty<K>() : curr.Collapse();
-        }
-
         public void CopyTo(K[] array, int arrayIndex) {
             foreach (K key in this) {
                 if (arrayIndex >= array.Length) {
@@ -220,6 +328,11 @@ namespace DataStructuresForUnity.Trie {
             }
         }
 
+        /// <summary>
+        /// Removes the specified key from the TrieSet if it exists.
+        /// </summary>
+        /// <param name="key">The key to be removed from the TrieSet.</param>
+        /// <returns>Returns true if the key was successfully removed, otherwise false.</returns>
         public bool Remove(K key) {
             return key != null && removeFrom(this.Root, key.GetEnumerator());
 
@@ -244,7 +357,7 @@ namespace DataStructuresForUnity.Trie {
                 }
 
                 bool hasRemoved = removeFrom(next, it);
-                if (next.IsLeaf) {
+                if (next.IsLeaf && !next.IsEndOfKey) {
                     node.Children.Remove(token);
                 }
 

@@ -40,20 +40,6 @@ namespace DataStructuresForUnity.Trie {
                 this.Value = default;
                 this.IsEndOfKey = false;
             }
-
-            public V Aggregate(Func<V, V, V> aggregator) {
-                V childAggregate = this.Children.Select(pair => pair.Value.Aggregate(aggregator))
-                                       .Aggregate(default, aggregator);
-                return this.IsEndOfKey ? aggregator(this.Value, childAggregate) : childAggregate;
-            }
-
-            public void ForEachInHierarchy(Func<V, V> transformer) {
-                foreach (Entry entry in this.Children.Values) {
-                    entry.ForEachInHierarchy(transformer);
-                }
-                
-                this.Value = transformer(this.Value);
-            }
         }
 
         private Entry Root { get; } = new Entry();
@@ -61,7 +47,13 @@ namespace DataStructuresForUnity.Trie {
         private bool HasSeparator { get; }
 
         public V this[K key] {
-            get => this.TryGetValue(key, out V value) ? value : throw new KeyNotFoundException();
+            get {
+                if (this.TryGetValue(key, out V value)) {
+                    return value;
+                }
+
+                throw new KeyNotFoundException();
+            }
             set => this.Add(key, value);
         }
 
@@ -107,63 +99,30 @@ namespace DataStructuresForUnity.Trie {
             return this.GetEnumerator();
         }
 
+        /// <summary>
+        /// Adds the specified key-value pair to the TrieDictionary.
+        /// If the key already exists, its associated value is updated.
+        /// </summary>
+        /// <param name="item">The pair to be added</param>
         public void Add(KeyValuePair<K, V> item) {
             this.Add(item.Key, item.Value);
         }
 
+        /// <summary>
+        /// Removes all key-value pairs from the TrieDictionary.
+        /// </summary>
         public void Clear() {
             this.Root.Empty();
             this.Count = 0;
         }
 
+        /// <summary>
+        /// Determines whether the specified key-value pair exists in the TrieDictionary.
+        /// </summary>
+        /// <param name="item">The key-value pair to locate in the dictionary.</param>
+        /// <returns>True if the specified key-value pair is found; otherwise, false.</returns>
         public bool Contains(KeyValuePair<K, V> item) {
             return this.TryGetValue(item.Key, out V value) && EqualityComparer<V>.Default.Equals(value, item.Value);
-        }
-
-        public void ForEach(IEnumerable<T> prefix, Func<V, V> transformer) {
-            if (prefix is null) {
-                return;
-            }
-            
-            Entry curr = this.Root;
-            foreach (T element in prefix) {
-                if (this.HasSeparator && EqualityComparer<T>.Default.Equals(element, this.Separator)) {
-                    continue;
-                }
-
-                if (!curr.Children.TryGetValue(element, out Entry next)) {
-                    return;
-                }
-
-                curr = next;
-            }
-
-            if (!curr.IsEndOfToken) {
-                return;
-            }
-            
-            curr.ForEachInHierarchy(transformer);
-        }
-
-        public V Aggregate(IEnumerable<T> prefix, Func<V, V, V> aggregator) {
-            if (prefix is null) {
-                return default;
-            }
-            
-            Entry curr = this.Root;
-            foreach (T element in prefix) {
-                if (this.HasSeparator && EqualityComparer<T>.Default.Equals(element, this.Separator)) {
-                    continue;
-                }
-
-                if (!curr.Children.TryGetValue(element, out Entry next)) {
-                    return default;
-                }
-
-                curr = next;
-            }
-            
-            return !curr.IsEndOfToken ? default : curr.Aggregate(aggregator);
         }
 
         public void CopyTo(KeyValuePair<K, V>[] array, int arrayIndex) {
@@ -177,6 +136,11 @@ namespace DataStructuresForUnity.Trie {
             }
         }
 
+        /// <summary>
+        /// Removes the specified key-value pair from the TrieDictionary.
+        /// </summary>
+        /// <param name="item">The key-value pair to remove from the TrieDictionary.</param>
+        /// <returns>True if the specified key-value pair was successfully removed; otherwise, false.</returns>
         public bool Remove(KeyValuePair<K, V> item) {
             if (this.TryGetValue(item.Key, out V value) && EqualityComparer<V>.Default.Equals(value, item.Value)) {
                 return this.Remove(item.Key);
@@ -185,11 +149,13 @@ namespace DataStructuresForUnity.Trie {
             return false;
         }
 
+        /// <summary>
+        /// Adds a key-value pair to the TrieDictionary. If the key already exists, its value will be updated.
+        /// </summary>
+        /// <param name="key">The key to add to the TrieDictionary.
+        /// Must be a sequence type implementing <see cref="IEnumerable{T}"/>.</param>
+        /// <param name="value">The value associated with the specified key.</param>
         public void Add(K key, V value) {
-            if (key == null) {
-                throw new ArgumentNullException(nameof(key));
-            }
-
             Entry curr = this.Root;
             foreach (T element in key) {
                 if (!this.HasSeparator) {
@@ -238,6 +204,11 @@ namespace DataStructuresForUnity.Trie {
             return curr.IsEndOfKey;
         }
 
+        /// <summary>
+        /// Removes the entry with the specified key from the TrieDictionary.
+        /// </summary>
+        /// <param name="key">The key of the entry to be removed.</param>
+        /// <returns>True if the key was successfully found and removed; otherwise, false.</returns>
         public bool Remove(K key) {
             return removeFrom(this.Root, key.GetEnumerator());
 
@@ -262,7 +233,7 @@ namespace DataStructuresForUnity.Trie {
                 }
 
                 bool hasRemoved = removeFrom(next, it);
-                if (next.IsLeaf) {
+                if (next.IsLeaf && !next.IsEndOfKey) {
                     node.Children.Remove(token);
                 }
 
@@ -270,6 +241,18 @@ namespace DataStructuresForUnity.Trie {
             }
         }
 
+        /// <summary>
+        /// Attempts to retrieve the value associated with the specified key in the Trie dictionary.
+        /// </summary>
+        /// <param name="key">The key whose associated value is to be retrieved.
+        /// The key must be a sequence of elements compatible with the Trie structure.</param>
+        /// <param name="value">
+        /// When this method returns, contains the value associated with the specified key, if the key is found;
+        /// otherwise, the default value for the type of the value parameter. This parameter is passed uninitialized.
+        /// </param>
+        /// <returns>
+        /// <c>true</c> if the key is found in the Trie dictionary; otherwise, <c>false</c>.
+        /// </returns>
         public bool TryGetValue(K key, out V value) {
             Entry curr = this.Root;
             foreach (T element in key) {
@@ -295,13 +278,21 @@ namespace DataStructuresForUnity.Trie {
         }
 
         /// <summary>
-        /// Determines whether the TrieDictionary contains a specified key prefix.
-        /// Unlike <see cref="ContainsKey"/>, this method checks if any key in the TrieDictionary
-        /// starts with the given prefix, even if the prefix itself is not a full key.
+        /// Determines whether the trie set contains any keys with the given prefix.
+        /// Unlike <see cref="Contains"/>, this method checks if the specified prefix matches the beginning
+        /// of at least one key in the trie set. 
         /// </summary>
-        /// <param name="prefix">The prefix to locate in the TrieDictionary.</param>
-        /// <returns>True if the specified prefix matches the start of any key in the TrieDictionary;
-        /// otherwise, false.</returns>
+        /// <param name="prefix">The sequence of elements representing the prefix to search for in the trie set.</param>
+        /// <returns>True if the prefix exists at the start of any key in the trie set; otherwise, false.</returns>
+        /// <remarks>
+        /// Only prefixes stored in the trie whose last element is marked to be the end of a token are considered valid.
+        /// </remarks>
+        /// <example>
+        /// If the trie uses <c>'.'</c> for the separator and <c>"Item.Weapon.Sword"</c> is added as a key,
+        /// then only prefixes <c>"Item.Weapon.Sword"</c>, <c>"Item.Weapon"</c> and <c>"Item"</c> are considered
+        /// present in the trie, whereas <c>"Item.Weap"</c> is not present in the trie.
+        /// If the trie does not define a separator, any prefix string of an existing key is considered present.
+        /// </example>
         public bool ContainsKeyPrefix(IEnumerable<T> prefix) {
             if (prefix == null) {
                 return false;
