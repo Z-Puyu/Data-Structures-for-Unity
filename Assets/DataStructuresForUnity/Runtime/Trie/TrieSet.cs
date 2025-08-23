@@ -9,7 +9,7 @@ namespace DataStructuresForUnity.Runtime.Trie {
     /// </summary>
     /// <typeparam name="K">The key type.</typeparam>
     /// <typeparam name="T">The token type, i.e. the type of the element stored at each trie node.</typeparam>
-    public sealed class TrieSet<K, T> : ISet<K> where K : IEnumerable<T> {
+    public sealed class TrieSet<K, T> : ITrie<K, T>, ISet<K> where K : IEnumerable<T> {
         private sealed class Node {
             public SortedList<T, Node> Children { get; } = new SortedList<T, Node>(Comparer<T>.Default);
             public bool IsEndOfKey { get; private set; }
@@ -344,59 +344,21 @@ namespace DataStructuresForUnity.Runtime.Trie {
             return curr.IsEndOfToken;
         }
 
-        public IEnumerable<K> CollectAllWithPrefix(IEnumerable<T> prefix) {
-            if (prefix == null) {
-                return Enumerable.Empty<K>();
-            }
-            
-            T[] array = prefix.ToArray();
-            if (this.HasSeparator && array[^1].Equals(this.Separator)) {
-                return Enumerable.Empty<K>();
-            }
-            
-            Node curr = this.Root;
-            foreach (T element in array) {
-                if (this.HasSeparator && EqualityComparer<T>.Default.Equals(element, this.Separator)) {
-                    continue;
-                }
-
-                if (!curr.Children.TryGetValue(element, out Node next)) {
-                    return Enumerable.Empty<K>();
-                }
-
-                curr = next;
-            }
-
-            return curr.IsEndOfToken ? curr.AllChildKeys() : Enumerable.Empty<K>();
+        public IEnumerable<K> EnumerateWithPrefix(IEnumerable<T> prefix) {
+            return this.HasNode(prefix, out Node node) ? node.AllChildKeys() : Enumerable.Empty<K>();
         }
 
-        public void CopyTo(K[] array, int arrayIndex) {
-            foreach (K key in this) {
-                if (arrayIndex >= array.Length) {
-                    break;
-                }
-
-                array[arrayIndex] = key;
-                arrayIndex += 1;
-            }
-        }
-
-        /// <summary>
-        /// Removes the specified key from the TrieSet if it exists.
-        /// </summary>
-        /// <param name="key">The key to be removed from the TrieSet.</param>
-        /// <returns>Returns true if the key was successfully removed, otherwise false.</returns>
-        public bool Remove(K key) {
-            return key != null && removeFrom(this.Root, key.GetEnumerator());
-
+        public bool RemoveAllWithPrefix(IEnumerable<T> prefix) {
+            return prefix is not null && removeFrom(this.Root, prefix.GetEnumerator());
+            
             bool removeFrom(Node node, IEnumerator<T> it) {
                 if (!it.MoveNext()) {
-                    if (!node.IsEndOfKey) {
+                    if (!node.IsEndOfToken) {
                         return false;
                     }
-
-                    node.EraseKey();
-                    this.Count -= 1;
+                    
+                    this.Count -= node.AllChildKeys().Count();
+                    node.Empty();
                     return true;
                 }
 
@@ -416,6 +378,98 @@ namespace DataStructuresForUnity.Runtime.Trie {
 
                 return hasRemoved;
             }
+        }
+        
+        public bool Remove(IEnumerable<T> key) {
+            return key is not null && this.RemoveFrom(this.Root, key.GetEnumerator());
+        }
+
+        public IEnumerable<K> Enumerate() {
+            return this.Root.AllChildKeys();
+        }
+
+        public void CopyTo(K[] array, int arrayIndex) {
+            if (array == null) {
+                throw new ArgumentNullException(nameof(array));
+            }
+
+            if (arrayIndex < 0 || arrayIndex >= array.Length) {
+                throw new ArgumentOutOfRangeException(nameof(arrayIndex));
+            }
+
+            if (this.Count > array.Length - arrayIndex) {
+                throw new ArgumentException("Insufficient space in target array to copy.");
+            }
+            
+            foreach (K key in this) {
+                array[arrayIndex] = key;
+                arrayIndex += 1;
+            }
+        }
+
+        /// <summary>
+        /// Removes the specified key from the TrieSet if it exists.
+        /// </summary>
+        /// <param name="key">The key to be removed from the TrieSet.</param>
+        /// <returns>Returns true if the key was successfully removed, otherwise false.</returns>
+        public bool Remove(K key) {
+            return key != null && this.RemoveFrom(this.Root, key.GetEnumerator());
+        }
+
+        private bool RemoveFrom(Node node, IEnumerator<T> it) {
+            if (!it.MoveNext()) {
+                if (!node.IsEndOfKey) {
+                    return false;
+                }
+
+                node.EraseKey();
+                this.Count -= 1;
+                return true;
+            }
+
+            T token = it.Current;
+            if (token == null || (this.HasSeparator && EqualityComparer<T>.Default.Equals(token, this.Separator))) {
+                return this.RemoveFrom(node, it); // skip separator
+            }
+
+            if (!node.Children.TryGetValue(token, out Node next)) {
+                return false;
+            }
+
+            bool hasRemoved = this.RemoveFrom(next, it);
+            if (next.IsLeaf && !next.IsEndOfKey) {
+                node.Children.Remove(token);
+            }
+
+            return hasRemoved;
+        }
+
+        private bool HasNode(IEnumerable<T> prefix, out Node node) {
+            if (prefix == null) {
+                node = null;
+                return false;
+            }
+            
+            T[] array = prefix.ToArray();
+            if (this.HasSeparator && array[^1].Equals(this.Separator)) {
+                node = null;
+                return false;
+            }
+            
+            node = this.Root;
+            foreach (T element in array) {
+                if (this.HasSeparator && EqualityComparer<T>.Default.Equals(element, this.Separator)) {
+                    continue;
+                }
+
+                if (!node.Children.TryGetValue(element, out Node next)) {
+                    return false;
+                }
+
+                node = next;
+            }
+            
+            return node != this.Root && node.IsEndOfToken;
         }
     }
 }

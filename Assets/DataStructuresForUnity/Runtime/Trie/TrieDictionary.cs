@@ -11,7 +11,7 @@ namespace DataStructuresForUnity.Runtime.Trie {
     /// <typeparam name="K">The type of keys in the dictionary. Must implement <see cref="IEnumerable{T}"/>.</typeparam>
     /// <typeparam name="T">The type of elements in the key sequences.</typeparam>
     /// <typeparam name="V">The type of values stored in the dictionary.</typeparam>
-    public class TrieDictionary<K, T, V> : IDictionary<K, V> where K : IEnumerable<T> {
+    public class TrieDictionary<K, T, V> : ITrie<K, T>, IDictionary<K, V> where K : IEnumerable<T> {
         private sealed class Entry {
             public SortedList<T, Entry> Children { get; } = new SortedList<T, Entry>(Comparer<T>.Default);
             public bool IsEndOfKey { get; private set; }
@@ -73,8 +73,8 @@ namespace DataStructuresForUnity.Runtime.Trie {
 
         public int Count { get; private set; }
         public bool IsReadOnly => false;
-        public ICollection<K> Keys => this.Select(kv => kv.Key).ToHashSet();
-        public ICollection<V> Values => this.Select(kv => kv.Value).ToHashSet();
+        public ICollection<K> Keys => this.Root.AllChildEntries().Select(kv => kv.Key).ToArray();
+        public ICollection<V> Values => this.Root.AllChildEntries().Select(kv => kv.Value).ToArray();
 
         public TrieDictionary() {
             this.HasSeparator = false;
@@ -93,20 +93,12 @@ namespace DataStructuresForUnity.Runtime.Trie {
             this.HasSeparator = true;
         }
 
-        public IEnumerator<KeyValuePair<K, V>> GetEnumerator() {
-            return enumerate(this.Root).GetEnumerator();
-            
-            IEnumerable<KeyValuePair<K, V>> enumerate(Entry node) {
-                if (node.IsEndOfKey) {
-                    yield return new KeyValuePair<K, V>(node.Key, node.Value);
-                }
+        IEnumerator<K> IEnumerable<K>.GetEnumerator() {
+            return this.Root.AllChildEntries().Select(kv => kv.Key).GetEnumerator();
+        }
 
-                foreach (Entry child in node.Children.Values) {
-                    foreach (KeyValuePair<K, V> kv in enumerate(child)) {
-                        yield return kv;
-                    }
-                }
-            }
+        public IEnumerator<KeyValuePair<K, V>> GetEnumerator() {
+            return this.Root.AllChildEntries().GetEnumerator();
         }
 
         IEnumerator IEnumerable.GetEnumerator() {
@@ -122,12 +114,24 @@ namespace DataStructuresForUnity.Runtime.Trie {
             this.Add(item.Key, item.Value);
         }
 
+        public void Add(K item) {
+            throw new NotImplementedException();
+        }
+
         /// <summary>
         /// Removes all key-value pairs from the TrieDictionary.
         /// </summary>
         public void Clear() {
             this.Root.Empty();
             this.Count = 0;
+        }
+
+        public bool Contains(K item) {
+            throw new NotImplementedException();
+        }
+
+        public void CopyTo(K[] array, int arrayIndex) {
+            throw new NotImplementedException();
         }
 
         /// <summary>
@@ -144,7 +148,7 @@ namespace DataStructuresForUnity.Runtime.Trie {
                 if (arrayIndex >= array.Length) {
                     break;
                 }
-                
+
                 array[arrayIndex] = kv;
                 arrayIndex += 1;
             }
@@ -159,7 +163,7 @@ namespace DataStructuresForUnity.Runtime.Trie {
             if (this.TryGetValue(item.Key, out V value) && EqualityComparer<V>.Default.Equals(value, item.Value)) {
                 return this.Remove(item.Key);
             }
-            
+
             return false;
         }
 
@@ -190,13 +194,13 @@ namespace DataStructuresForUnity.Runtime.Trie {
             if (!curr.IsEndOfKey) {
                 this.Count += 1;
             }
-            
+
             curr.Put(key, value);
         }
 
         /// <summary>
         /// Determines whether the TrieDictionary contains a specified key.
-        /// Note that this is different from <see cref="ContainsKeyPrefix"/>.
+        /// Note that this is different from <see cref="ContainsPrefix"/>.
         /// A proper prefix of an existing key is not considered as present!
         /// </summary>
         /// <param name="key">The key to locate in the TrieDictionary.</param>
@@ -207,11 +211,11 @@ namespace DataStructuresForUnity.Runtime.Trie {
                 if (this.HasSeparator && EqualityComparer<T>.Default.Equals(element, this.Separator)) {
                     continue;
                 }
-                
+
                 if (!curr.Children.TryGetValue(element, out Entry next)) {
                     return false;
                 }
-                
+
                 curr = next;
             }
 
@@ -224,35 +228,35 @@ namespace DataStructuresForUnity.Runtime.Trie {
         /// <param name="key">The key of the entry to be removed.</param>
         /// <returns>True if the key was successfully found and removed; otherwise, false.</returns>
         public bool Remove(K key) {
-            return removeFrom(this.Root, key.GetEnumerator());
+            return this.RemoveFrom(this.Root, key.GetEnumerator());
+        }
 
-            bool removeFrom(Entry node, IEnumerator<T> it) {
-                if (!it.MoveNext()) {
-                    if (!node.IsEndOfKey) {
-                        return false;
-                    }
-
-                    node.EraseEntry();
-                    this.Count -= 1;
-                    return true;
-                }
-
-                T token = it.Current;
-                if (token == null || (this.HasSeparator && EqualityComparer<T>.Default.Equals(token, this.Separator))) {
-                    return removeFrom(node, it);
-                }
-
-                if (!node.Children.TryGetValue(token, out Entry next)) {
+        private bool RemoveFrom(Entry entry, IEnumerator<T> it) {
+            if (!it.MoveNext()) {
+                if (!entry.IsEndOfKey) {
                     return false;
                 }
 
-                bool hasRemoved = removeFrom(next, it);
-                if (next.IsLeaf && !next.IsEndOfKey) {
-                    node.Children.Remove(token);
-                }
-
-                return hasRemoved;
+                entry.EraseEntry();
+                this.Count -= 1;
+                return true;
             }
+
+            T token = it.Current;
+            if (token == null || (this.HasSeparator && EqualityComparer<T>.Default.Equals(token, this.Separator))) {
+                return this.RemoveFrom(entry, it);
+            }
+
+            if (!entry.Children.TryGetValue(token, out Entry next)) {
+                return false;
+            }
+
+            bool hasRemoved = this.RemoveFrom(next, it);
+            if (next.IsLeaf && !next.IsEndOfKey) {
+                entry.Children.Remove(token);
+            }
+
+            return hasRemoved;
         }
 
         /// <summary>
@@ -293,7 +297,7 @@ namespace DataStructuresForUnity.Runtime.Trie {
 
         /// <summary>
         /// Determines whether the trie set contains any keys with the given prefix.
-        /// Unlike <see cref="Contains"/>, this method checks if the specified prefix matches the beginning
+        /// Unlike <see cref="ContainsKey"/>, this method checks if the specified prefix matches the beginning
         /// of at least one key in the trie set. 
         /// </summary>
         /// <param name="prefix">The sequence of elements representing the prefix to search for in the trie set.</param>
@@ -307,11 +311,11 @@ namespace DataStructuresForUnity.Runtime.Trie {
         /// present in the trie, whereas <c>"Item.Weap"</c> is not present in the trie.
         /// If the trie does not define a separator, any prefix string of an existing key is considered present.
         /// </example>
-        public bool ContainsKeyPrefix(IEnumerable<T> prefix) {
+        public bool ContainsPrefix(IEnumerable<T> prefix) {
             if (prefix == null) {
                 return false;
             }
-            
+
             T[] array = prefix.ToArray();
             if (array[^1].Equals(this.Separator)) {
                 return false;
@@ -332,57 +336,89 @@ namespace DataStructuresForUnity.Runtime.Trie {
 
             return curr.IsEndOfToken;
         }
-        
+
+        public IEnumerable<K> EnumerateWithPrefix(IEnumerable<T> prefix) {
+            return this.HasEntry(prefix, out Entry entry) ? entry.AllChildEntries().Select(kv => kv.Key) : Enumerable.Empty<K>();
+        }
+
+        public bool RemoveAllWithPrefix(IEnumerable<T> prefix) {
+            return prefix is not null && removeFrom(this.Root, prefix.GetEnumerator());
+            
+            bool removeFrom(Entry entry, IEnumerator<T> it) {
+                if (!it.MoveNext()) {
+                    if (!entry.IsEndOfToken) {
+                        return false;
+                    }
+                    
+                    this.Count -= entry.AllChildEntries().Count();
+                    entry.Empty();
+                    return true;
+                }
+
+                T token = it.Current;
+                if (token == null || (this.HasSeparator && EqualityComparer<T>.Default.Equals(token, this.Separator))) {
+                    return removeFrom(entry, it); // skip separator
+                }
+
+                if (!entry.Children.TryGetValue(token, out Entry next)) {
+                    return false;
+                }
+
+                bool hasRemoved = removeFrom(next, it);
+                if (next.IsLeaf && !next.IsEndOfKey) {
+                    entry.Children.Remove(token);
+                }
+
+                return hasRemoved;
+            }
+        }
+
+        public bool Remove(IEnumerable<T> key) {
+            return this.RemoveFrom(this.Root, key.GetEnumerator());
+        }
+
+        public IEnumerable<K> Enumerate() {
+            return this.Root.AllChildEntries().Select(kv => kv.Key);
+        }
+
         public IEnumerable<KeyValuePair<K, V>> CollectAllWithPrefix(IEnumerable<T> prefix) {
-            if (prefix == null) {
-                return Enumerable.Empty<KeyValuePair<K, V>>();
-            }
-            
-            T[] array = prefix.ToArray();
-            if (this.HasSeparator && array[^1].Equals(this.Separator)) {
-                return Enumerable.Empty<KeyValuePair<K, V>>();
-            }
-            
-            Entry curr = this.Root;
-            foreach (T element in array) {
-                if (this.HasSeparator && EqualityComparer<T>.Default.Equals(element, this.Separator)) {
-                    continue;
-                }
-
-                if (!curr.Children.TryGetValue(element, out Entry next)) {
-                    return Enumerable.Empty<KeyValuePair<K, V>>();
-                }
-
-                curr = next;
-            }
-
-            return curr.IsEndOfToken ? curr.AllChildEntries() : Enumerable.Empty<KeyValuePair<K, V>>();
+            return this.HasEntry(prefix, out Entry entry)
+                    ? entry.AllChildEntries()
+                    : Enumerable.Empty<KeyValuePair<K, V>>();
         }
 
         public S Aggregate<S>(IEnumerable<T> prefix, S seed, Func<S, V, S> aggregator) {
+            return this.HasEntry(prefix, out Entry entry) 
+                    ? entry.AllChildEntries().Aggregate(seed, (current, kv) => aggregator(current, kv.Value))
+                    : seed;
+        }
+        
+        private bool HasEntry(IEnumerable<T> prefix, out Entry entry) {
             if (prefix == null) {
-                return seed;
+                entry = null;
+                return false;
             }
             
             T[] array = prefix.ToArray();
             if (this.HasSeparator && array[^1].Equals(this.Separator)) {
-                return seed;
+                entry = null;
+                return false;
             }
             
-            Entry curr = this.Root;
+            entry = this.Root;
             foreach (T element in array) {
                 if (this.HasSeparator && EqualityComparer<T>.Default.Equals(element, this.Separator)) {
                     continue;
                 }
 
-                if (!curr.Children.TryGetValue(element, out Entry next)) {
-                    return seed;
+                if (!entry.Children.TryGetValue(element, out Entry next)) {
+                    return false;
                 }
 
-                curr = next;
+                entry = next;
             }
-
-            return curr.AllChildEntries().Aggregate(seed, (current, kv) => aggregator(current, kv.Value));
+            
+            return entry != this.Root && entry.IsEndOfToken;
         }
     }
 }
