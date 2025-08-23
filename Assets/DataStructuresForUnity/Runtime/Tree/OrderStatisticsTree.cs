@@ -2,7 +2,8 @@
 using System.Collections.Generic;
 
 namespace DataStructuresForUnity.Runtime.Tree {
-    public sealed class OrderStatisticsTree<K, T> : OrderedDictionary<K, T> where K : IComparable<K> {
+    // TODO: Not ready for release. Beta only.
+    internal sealed class OrderStatisticsTree<K, T> : OrderedDictionary<K, T> where K : IComparable<K> {
         private Dictionary<K, int> SubtreeSizes { get; } = new Dictionary<K, int>();
 
         private int SubtreeSizeOf(RedBlackTreeEntry<K, T> entry) {

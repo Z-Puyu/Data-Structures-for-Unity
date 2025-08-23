@@ -1,4 +1,5 @@
-﻿using System.Collections;
+﻿using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -12,7 +13,7 @@ namespace DataStructuresForUnity.Runtime.Trie {
     /// <typeparam name="V">The type of values stored in the dictionary.</typeparam>
     public class TrieDictionary<K, T, V> : IDictionary<K, V> where K : IEnumerable<T> {
         private sealed class Entry {
-            public Dictionary<T, Entry> Children { get; } = new Dictionary<T, Entry>();
+            public SortedList<T, Entry> Children { get; } = new SortedList<T, Entry>(Comparer<T>.Default);
             public bool IsEndOfKey { get; private set; }
             public bool IsEndOfToken { get; set; }
             public bool IsLeaf => this.Children.Count == 0;
@@ -38,6 +39,20 @@ namespace DataStructuresForUnity.Runtime.Trie {
                 this.Key = default;
                 this.Value = default;
                 this.IsEndOfKey = false;
+            }
+
+            public IEnumerable<KeyValuePair<K, V>> AllChildEntries() {
+                Stack<Entry> stack = new Stack<Entry>();
+                stack.Push(this);
+                while (stack.TryPop(out Entry curr)) {
+                    if (curr.IsEndOfKey) {
+                        yield return new KeyValuePair<K, V>(curr.Key, curr.Value);
+                    }
+
+                    for (int i = this.Children.Count - 1; i >= 0; i -= 1) {
+                        stack.Push(this.Children.Values[i]);
+                    }
+                }
             }
         }
 
@@ -296,9 +311,14 @@ namespace DataStructuresForUnity.Runtime.Trie {
             if (prefix == null) {
                 return false;
             }
+            
+            T[] array = prefix.ToArray();
+            if (array[^1].Equals(this.Separator)) {
+                return false;
+            }
 
             Entry curr = this.Root;
-            foreach (T element in prefix) {
+            foreach (T element in array) {
                 if (this.HasSeparator && EqualityComparer<T>.Default.Equals(element, this.Separator)) {
                     continue;
                 }
@@ -311,6 +331,58 @@ namespace DataStructuresForUnity.Runtime.Trie {
             }
 
             return curr.IsEndOfToken;
+        }
+        
+        public IEnumerable<KeyValuePair<K, V>> CollectAllWithPrefix(IEnumerable<T> prefix) {
+            if (prefix == null) {
+                return Enumerable.Empty<KeyValuePair<K, V>>();
+            }
+            
+            T[] array = prefix.ToArray();
+            if (this.HasSeparator && array[^1].Equals(this.Separator)) {
+                return Enumerable.Empty<KeyValuePair<K, V>>();
+            }
+            
+            Entry curr = this.Root;
+            foreach (T element in array) {
+                if (this.HasSeparator && EqualityComparer<T>.Default.Equals(element, this.Separator)) {
+                    continue;
+                }
+
+                if (!curr.Children.TryGetValue(element, out Entry next)) {
+                    return Enumerable.Empty<KeyValuePair<K, V>>();
+                }
+
+                curr = next;
+            }
+
+            return curr.IsEndOfToken ? curr.AllChildEntries() : Enumerable.Empty<KeyValuePair<K, V>>();
+        }
+
+        public S Aggregate<S>(IEnumerable<T> prefix, S seed, Func<S, V, S> aggregator) {
+            if (prefix == null) {
+                return seed;
+            }
+            
+            T[] array = prefix.ToArray();
+            if (this.HasSeparator && array[^1].Equals(this.Separator)) {
+                return seed;
+            }
+            
+            Entry curr = this.Root;
+            foreach (T element in array) {
+                if (this.HasSeparator && EqualityComparer<T>.Default.Equals(element, this.Separator)) {
+                    continue;
+                }
+
+                if (!curr.Children.TryGetValue(element, out Entry next)) {
+                    return seed;
+                }
+
+                curr = next;
+            }
+
+            return curr.AllChildEntries().Aggregate(seed, (current, kv) => aggregator(current, kv.Value));
         }
     }
 }

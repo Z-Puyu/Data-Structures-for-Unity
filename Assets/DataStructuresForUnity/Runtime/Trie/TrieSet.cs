@@ -11,7 +11,7 @@ namespace DataStructuresForUnity.Runtime.Trie {
     /// <typeparam name="T">The token type, i.e. the type of the element stored at each trie node.</typeparam>
     public sealed class TrieSet<K, T> : ISet<K> where K : IEnumerable<T> {
         private sealed class Node {
-            public Dictionary<T, Node> Children { get; } = new Dictionary<T, Node>();
+            public SortedList<T, Node> Children { get; } = new SortedList<T, Node>(Comparer<T>.Default);
             public bool IsEndOfKey { get; private set; }
             public bool IsEndOfToken { get; set; }
             public bool IsLeaf => this.Children.Count == 0;
@@ -32,6 +32,20 @@ namespace DataStructuresForUnity.Runtime.Trie {
             public void EraseKey() {
                 this.Value = default;
                 this.IsEndOfKey = false;
+            }
+
+            public IEnumerable<K> AllChildKeys() {
+                Stack<Node> stack = new Stack<Node>();
+                stack.Push(this);
+                while (stack.TryPop(out Node curr)) {
+                    if (curr.IsEndOfKey) {
+                        yield return curr.Value;
+                    }
+
+                    for (int i = this.Children.Count - 1; i >= 0; i -= 1) {
+                        stack.Push(this.Children.Values[i]);
+                    }
+                }
             }
         }
 
@@ -309,8 +323,13 @@ namespace DataStructuresForUnity.Runtime.Trie {
                 return false;
             }
 
+            T[] array = prefix.ToArray();
+            if (this.HasSeparator && array[^1].Equals(this.Separator)) {
+                return false;
+            }
+            
             Node curr = this.Root;
-            foreach (T element in prefix) {
+            foreach (T element in array) {
                 if (this.HasSeparator && EqualityComparer<T>.Default.Equals(element, this.Separator)) {
                     continue;
                 }
@@ -323,6 +342,32 @@ namespace DataStructuresForUnity.Runtime.Trie {
             }
 
             return curr.IsEndOfToken;
+        }
+
+        public IEnumerable<K> CollectAllWithPrefix(IEnumerable<T> prefix) {
+            if (prefix == null) {
+                return Enumerable.Empty<K>();
+            }
+            
+            T[] array = prefix.ToArray();
+            if (this.HasSeparator && array[^1].Equals(this.Separator)) {
+                return Enumerable.Empty<K>();
+            }
+            
+            Node curr = this.Root;
+            foreach (T element in array) {
+                if (this.HasSeparator && EqualityComparer<T>.Default.Equals(element, this.Separator)) {
+                    continue;
+                }
+
+                if (!curr.Children.TryGetValue(element, out Node next)) {
+                    return Enumerable.Empty<K>();
+                }
+
+                curr = next;
+            }
+
+            return curr.IsEndOfToken ? curr.AllChildKeys() : Enumerable.Empty<K>();
         }
 
         public void CopyTo(K[] array, int arrayIndex) {
